@@ -1,0 +1,33 @@
+# ================================================================
+# KAGAMI (鏡) - Cyber Password Security Analyzer
+# Python dependencies
+# ================================================================
+# Install with:
+#   pip install -r requirements.txt
+#
+# Python 3.12+ required.
+# sqlite3 is part of the Python standard library and is intentionally
+# NOT listed here - it needs no separate installation.
+# ================================================================
+
+# --- Web framework ---
+Flask==3.1.3
+
+# --- PDF report generation (modules/hokoku.py) ---
+reportlab==5.0.0
+
+# --- Password hashing (modules/kagi.py) ---
+bcrypt==5.0.0
+
+# --- General-purpose cryptographic primitives ---
+cryptography==49.0.0
+
+# --- Environment variable / configuration loading ---
+python-dotenv==1.2.2
+
+# --- Production WSGI servers ---
+# gunicorn: recommended for production deployment on Linux/macOS.
+# waitress: pure-Python WSGI server, used instead of gunicorn on Windows,
+#           since gunicorn does not support Windows.
+gunicorn==26.0.0
+waitress==3.0.2

@@ -1,0 +1,51 @@
+# ================================================================
+# KAGAMI (鏡) - Cyber Password Security Analyzer
+# .gitignore
+# ================================================================
+
+# --- Python bytecode / cache ---
+__pycache__/
+*.pyc
+
+# --- Virtual environment ---
+venv/
+
+# --- Environment variables / secrets ---
+.env
+
+# --- Flask instance folder ---
+instance/
+
+# --- Databases ---
+*.sqlite
+*.db
+
+# --- Logs ---
+*.log
+
+# --- Testing / coverage ---
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Editor / IDE ---
+.vscode/
+.idea/
+
+# --- Build artifacts ---
+dist/
+build/
+*.egg-info/
+
+# --- OS-generated files ---
+.DS_Store
+Thumbs.db
+
+# --- Generated reports / runtime data ---
+reports/generated/
+temp/
+cache/
+uploads/
+
+# --- Node (if any frontend tooling is added later) ---
+node_modules/

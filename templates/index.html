@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>KAGAMI | Password Intelligence Platform</title>
+	<meta name="description" content="KAGAMI is a Japanese cyberpunk password intelligence platform that analyzes strength, estimates crack resistance, and prevents password reuse.">
+
+	<!-- ============================================================
+	     Typography
+	     Orbitron      -> display face for the KAGAMI wordmark and headings
+	     Noto Sans JP   -> body copy (also carries the Japanese kanji glyphs)
+	     JetBrains Mono -> utility face for scores, hashes, and generated passwords
+	     ============================================================ -->
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+	<!-- Stylesheet lives at static/css/style.css (see project structure) -->
+	<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+	<!-- Accessibility: skip link for keyboard users, jumps past nav to main content -->
+	<a class="skip-link" href="#main-content">Skip to main content</a>
+
+	<!-- ============================================================
+	     AMBIENT BACKGROUND LAYERS (decorative only, never focusable)
+	     - cyber grid: animated perspective grid
+	     - particles canvas: floating light particles
+	     Both are purely visual; static/js/script.js drives the motion.
+	     ============================================================ -->
+	<div class="cyber-grid" aria-hidden="true"></div>
+	<canvas id="particle-canvas" class="particle-canvas" aria-hidden="true"></canvas>
+
+	<!-- ============================================================
+	     HEADER + PRIMARY NAVIGATION
+	     ============================================================ -->
+	<header class="site-header">
+		<div class="brand">
+			<svg class="brand-logo" viewBox="0 0 64 64" role="img" aria-label="KAGAMI torii gate logo">
+				<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+					<path d="M6 16h52"/>
+					<path d="M6 16l7-6M58 16l-7-6"/>
+					<path d="M14.5 27h35"/>
+					<path d="M18 16v36M46 16v36"/>
+				</g>
+			</svg>
+			<div class="brand-text">
+				<span class="brand-name">KAGAMI</span>
+				<span class="brand-tagline">Reflect &bull; Analyze &bull; Protect</span>
+			</div>
+		</div>
+
+		<button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="primary-nav">
+			<span class="sr-only">Toggle navigation menu</span>
+			<span class="nav-toggle-bar" aria-hidden="true"></span>
+			<span class="nav-toggle-bar" aria-hidden="true"></span>
+			<span class="nav-toggle-bar" aria-hidden="true"></span>
+		</button>
+
+		<nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+			<ul class="nav-list">
+				<li><button type="button" class="nav-link is-active" data-view="dashboard" aria-current="page">Dashboard</button></li>
+				<li><button type="button" class="nav-link" data-view="history">History</button></li>
+				<li><button type="button" class="nav-link" id="nav-open-generator" data-modal="generator-modal">Generator</button></li>
+				<li><button type="button" class="nav-link" data-view="statistics">Statistics</button></li>
+				<li><button type="button" class="nav-link" data-view="about">About</button></li>
+			</ul>
+		</nav>
+	</header>
+
+	<main id="main-content">
+
+		<!-- ========================================================
+		     VIEW: DASHBOARD
+		     ======================================================== -->
+		<section class="view is-active" id="view-dashboard" data-view-panel="dashboard" aria-labelledby="dashboard-heading">
+
+			<div class="hero">
+				<p class="hero-eyebrow">鏡 &mdash; the mirror that never lies</p>
+				<h1 id="dashboard-heading">See your password the way an attacker would.</h1>
+				<p class="hero-subtitle">
+					Paste a password below and KAGAMI will score its strength, estimate how long it would
+					survive an offline attack, and tell you exactly what to fix.
+				</p>
+			</div>
+
+			<!-- Password input + actions -->
+			<section class="glass-panel analyzer-panel" aria-labelledby="analyzer-heading">
+				<h2 id="analyzer-heading" class="sr-only">Password Analyzer</h2>
+
+				<div class="password-field">
+					<label for="password-input">Enter a password to analyze</label>
+					<div class="password-input-row">
+						<input
+							type="password"
+							id="password-input"
+							name="password"
+							class="password-input"
+							placeholder="Type or paste a password&hellip;"
+							autocomplete="new-password"
+							spellcheck="false"
+							aria-describedby="password-input-hint">
+						<button type="button" class="icon-btn" id="toggle-password-visibility" aria-pressed="false" aria-label="Show password">
+							<svg class="icon icon-eye" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+								<path d="M12 5c-5 0-9.27 3.11-11 7 1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7Zm0 11.5A4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 0 1 0 9Z" fill="currentColor"/>
+								<circle cx="12" cy="12" r="2.25" fill="currentColor"/>
+							</svg>
+						</button>
+					</div>
+					<p class="field-hint" id="password-input-hint">
+						Nothing is sent anywhere until you press Analyze. Saved history never stores this text&mdash;only a fingerprint.
+					</p>
+				</div>
+
+				<div class="analyzer-actions">
+					<button type="button" class="btn btn-primary" id="analyze-btn">
+						<span>Analyze Password</span>
+					</button>
+					<button type="button" class="btn btn-ghost" id="open-generator-btn" data-modal="generator-modal">
+						<span>Generate a Secure Password</span>
+					</button>
+				</div>
+			</section>
+
+			<!-- Results: gauge + stat cards + suggestions. Hidden until an analysis has run. -->
+			<section class="results-region" id="results-region" aria-live="polite" hidden>
+
+				<div class="results-grid">
+
+					<!-- Circular strength gauge -->
+					<div class="glass-panel gauge-panel">
+						<h3 class="panel-title">Strength Score</h3>
+						<div class="gauge-wrap">
+							<svg class="gauge-svg" viewBox="0 0 200 200" role="img" aria-labelledby="gauge-desc">
+								<title id="gauge-desc">Circular gauge showing the password score out of 100</title>
+								<circle class="gauge-track" cx="100" cy="100" r="86"></circle>
+								<circle class="gauge-fill" id="gauge-fill" cx="100" cy="100" r="86" transform="rotate(-90 100 100)"></circle>
+							</svg>
+							<div class="gauge-center">
+								<span class="gauge-score" id="gauge-score">&mdash;</span>
+								<span class="gauge-score-max">/ 100</span>
+							</div>
+						</div>
+						<p class="gauge-strength-label" id="strength-label">Awaiting input</p>
+					</div>
+
+					<!-- Entropy / crack time / strength / risk stat cards -->
+					<div class="stat-cards">
+						<article class="glass-panel stat-card" data-stat="entropy">
+							<span class="stat-icon" aria-hidden="true">&#9863;</span>
+							<span class="stat-label">Entropy</span>
+							<span class="stat-value" id="entropy-value">&mdash;</span>
+							<span class="stat-sub">bits of randomness</span>
+						</article>
+
+						<article class="glass-panel stat-card" data-stat="crack-time">
+							<span class="stat-icon" aria-hidden="true">&#8987;</span>
+							<span class="stat-label">Crack Time</span>
+							<span class="stat-value" id="crack-time-value">&mdash;</span>
+							<span class="stat-sub">estimated, offline attack</span>
+						</article>
+
+						<article class="glass-panel stat-card" data-stat="strength">
+							<span class="stat-icon" aria-hidden="true">&#9889;</span>
+							<span class="stat-label">Strength</span>
+							<span class="stat-value" id="strength-value">&mdash;</span>
+							<span class="stat-sub">overall rating</span>
+						</article>
+
+						<article class="glass-panel stat-card" data-stat="risk">
+							<span class="stat-icon" aria-hidden="true">&#9888;</span>
+							<span class="stat-label">Reuse Risk</span>
+							<span class="stat-value" id="risk-value">&mdash;</span>
+							<span class="stat-sub">seen in saved history?</span>
+						</article>
+					</div>
+				</div>
+
+				<!-- Improvement suggestions -->
+				<section class="glass-panel suggestions-panel" aria-labelledby="suggestions-heading">
+					<h3 id="suggestions-heading" class="panel-title">改善 &mdash; Suggestions to Improve</h3>
+					<ul class="suggestions-list" id="suggestions-list">
+						<li class="suggestion-item is-empty">Run an analysis to see personalized recommendations here.</li>
+					</ul>
+				</section>
+
+				<div class="save-row">
+					<button type="button" class="btn btn-primary" id="save-password-btn">
+						<span>Save to History</span>
+					</button>
+					<p class="field-hint">Only a secure fingerprint and hash are stored &mdash; never the password itself.</p>
+				</div>
+			</section>
+		</section>
+
+		<!-- ========================================================
+		     VIEW: HISTORY
+		     ======================================================== -->
+		<section class="view" id="view-history" data-view-panel="history" aria-labelledby="history-heading" hidden>
+			<div class="view-header">
+				<h2 id="history-heading">記録 &mdash; Security Analysis History</h2>
+				<p class="view-subtitle">Every saved entry, identified only by score and fingerprint &mdash; never the password itself.</p>
+			</div>
+
+			<div class="table-toolbar">
+				<button type="button" class="btn btn-ghost" id="export-json-btn">Export JSON</button>
+				<button type="button" class="btn btn-ghost" id="export-pdf-btn">Export PDF</button>
+				<button type="button" class="btn btn-danger" id="clear-history-btn">Clear All History</button>
+			</div>
+
+			<div class="glass-panel table-panel">
+				<table class="history-table">
+					<caption class="sr-only">Saved password analysis history</caption>
+					<thead>
+						<tr>
+							<th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort-key="created_at">Date Saved<span class="sort-indicator" aria-hidden="true"></span></button></th>
+							<th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort-key="strength">Strength<span class="sort-indicator" aria-hidden="true"></span></button></th>
+							<th scope="col" aria-sort="none"><button type="button" class="sort-btn" data-sort-key="score">Score<span class="sort-indicator" aria-hidden="true"></span></button></th>
+							<th scope="col"><span class="sr-only">Actions</span></th>
+						</tr>
+					</thead>
+					<tbody id="history-table-body">
+						<tr class="history-empty-row">
+							<td colspan="4">No passwords analyzed yet. Save an analysis to build your history.</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<!-- ========================================================
+		     VIEW: STATISTICS
+		     ======================================================== -->
+		<section class="view" id="view-statistics" data-view-panel="statistics" aria-labelledby="statistics-heading" hidden>
+			<div class="view-header">
+				<h2 id="statistics-heading">審判 &mdash; Security Intelligence Dashboard</h2>
+				<p class="view-subtitle">An aggregate view across every password you have saved to KAGAMI.</p>
+			</div>
+
+			<div class="statistics-grid">
+				<article class="glass-panel statistic-card">
+					<span class="stat-icon" aria-hidden="true">&#128274;</span>
+					<span class="stat-label">Passwords Analyzed</span>
+					<span class="stat-value" id="stat-total">0</span>
+				</article>
+
+				<article class="glass-panel statistic-card">
+					<span class="stat-icon" aria-hidden="true">&#128202;</span>
+					<span class="stat-label">Average Score</span>
+					<span class="stat-value" id="stat-average">0</span>
+				</article>
+
+				<article class="glass-panel statistic-card">
+					<span class="stat-icon" aria-hidden="true">&#9851;</span>
+					<span class="stat-label">Reuse Attempts Blocked</span>
+					<span class="stat-value" id="stat-reuse">0</span>
+				</article>
+
+				<article class="glass-panel statistic-card statistic-card-good">
+					<span class="stat-icon" aria-hidden="true">&#10004;</span>
+					<span class="stat-label">Strong Passwords</span>
+					<span class="stat-value" id="stat-strong">0%</span>
+				</article>
+
+				<article class="glass-panel statistic-card statistic-card-bad">
+					<span class="stat-icon" aria-hidden="true">&#10007;</span>
+					<span class="stat-label">Weak Passwords</span>
+					<span class="stat-value" id="stat-weak">0%</span>
+				</article>
+			</div>
+
+			<section class="glass-panel chart-panel" aria-labelledby="chart-heading">
+				<h3 id="chart-heading" class="panel-title">Strength Distribution</h3>
+				<div class="chart-bars" id="strength-chart" role="img" aria-label="Bar chart comparing strong and weak password percentages">
+					<div class="chart-row">
+						<span class="chart-row-label">Strong</span>
+						<div class="chart-track"><div class="chart-fill chart-fill-good" id="chart-fill-strong"></div></div>
+						<span class="chart-row-value" id="chart-value-strong">0%</span>
+					</div>
+					<div class="chart-row">
+						<span class="chart-row-label">Weak</span>
+						<div class="chart-track"><div class="chart-fill chart-fill-bad" id="chart-fill-weak"></div></div>
+						<span class="chart-row-value" id="chart-value-weak">0%</span>
+					</div>
+				</div>
+			</section>
+		</section>
+
+		<!-- ========================================================
+		     VIEW: ABOUT
+		     ======================================================== -->
+		<section class="view" id="view-about" data-view-panel="about" aria-labelledby="about-heading" hidden>
+			<div class="view-header">
+				<h2 id="about-heading">About KAGAMI</h2>
+				<p class="view-subtitle">A Japanese-inspired password intelligence platform focused on secure password analysis, entropy estimation, cryptographic protection, and password hygiene.</p>
+			</div>
+
+			<div class="glass-panel about-panel">
+				<p>
+					KAGAMI (鏡, &ldquo;mirror&rdquo;) reflects a password back at you the way an attacker would see it:
+					stripped of any assumptions, scored on real entropy, and checked against the patterns that
+					break passwords in the real world &mdash; dictionary words, keyboard walks, sequences, and reuse.
+				</p>
+
+				<h3>The Engine, Module by Module</h3>
+				<ul class="module-list">
+					<li><strong>鏡 Kagami</strong> &mdash; Password Analysis Engine</li>
+					<li><strong>狐 Kitsune</strong> &mdash; Secure Password Generator</li>
+					<li><strong>天文 Tenmon</strong> &mdash; Entropy &amp; Crack-Time Engine</li>
+					<li><strong>記録 Kiroku</strong> &mdash; Password History Manager</li>
+					<li><strong>鍵 Kagi</strong> &mdash; Cryptography Engine (SHA-256 + bcrypt)</li>
+					<li><strong>審判 Shinpan</strong> &mdash; Risk Scoring Engine</li>
+					<li><strong>改善 Kaizen</strong> &mdash; Recommendation Engine</li>
+					<li><strong>報告 Hokoku</strong> &mdash; Report Export Engine (PDF &amp; JSON)</li>
+				</ul>
+
+				<p class="about-disclaimer">
+					<strong>Security Notice:</strong> KAGAMI never stores plaintext passwords. Passwords are
+					protected using bcrypt, while keyed SHA-256 fingerprints are used only for reuse detection.
+					Sensitive data remains protected throughout the analysis process.
+				</p>
+			</div>
+		</section>
+	</main>
+
+	<footer class="site-footer">
+		<svg class="brand-logo brand-logo-small" viewBox="0 0 64 64" role="img" aria-label="KAGAMI torii gate logo">
+			<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+				<path d="M6 16h52"/>
+				<path d="M6 16l7-6M58 16l-7-6"/>
+				<path d="M14.5 27h35"/>
+				<path d="M18 16v36M46 16v36"/>
+			</g>
+		</svg>
+		<p class="footer-brand">KAGAMI</p>
+		<p class="footer-tagline">Reflect &bull; Analyze &bull; Protect.</p>
+		<p class="footer-copyright">&copy; 2026 KAGAMI Security Engine</p>
+	</footer>
+
+	<!-- ============================================================
+	     GENERATOR MODAL
+	     Opened from the "Generator" nav item and the dashboard's
+	     "Generate a Secure Password" button.
+	     ============================================================ -->
+	<dialog id="generator-modal" class="generator-modal" aria-labelledby="generator-modal-title">
+		<form method="dialog" class="generator-form" id="generator-form">
+			<header class="modal-header">
+				<h2 id="generator-modal-title">狐 &mdash; Secure Password Generator</h2>
+				<button type="button" class="icon-btn" id="close-generator-btn" aria-label="Close generator">
+					<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+						<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+					</svg>
+				</button>
+			</header>
+
+			<div class="generator-body">
+				<div class="field-row">
+					<label for="gen-length-range">Length: <output id="gen-length-value" for="gen-length-range">16</output> characters</label>
+					<input type="range" id="gen-length-range" name="length" min="8" max="32" value="16" step="1">
+				</div>
+
+				<fieldset class="checkbox-grid">
+					<legend>Character types to include</legend>
+
+					<label class="checkbox-option">
+						<input type="checkbox" id="gen-uppercase" name="uppercase" checked>
+						<span>Uppercase (A&ndash;Z)</span>
+					</label>
+
+					<label class="checkbox-option">
+						<input type="checkbox" id="gen-lowercase" name="lowercase" checked>
+						<span>Lowercase (a&ndash;z)</span>
+					</label>
+
+					<label class="checkbox-option">
+						<input type="checkbox" id="gen-numbers" name="numbers" checked>
+						<span>Numbers (0&ndash;9)</span>
+					</label>
+
+					<label class="checkbox-option">
+						<input type="checkbox" id="gen-symbols" name="symbols" checked>
+						<span>Symbols (!@#$%)</span>
+					</label>
+
+					<label class="checkbox-option checkbox-option-wide">
+						<input type="checkbox" id="gen-exclude-similar" name="exclude_similar">
+						<span>Exclude ambiguous characters (l, 1, I, O, 0)</span>
+					</label>
+				</fieldset>
+
+				<button type="button" class="btn btn-primary btn-block" id="generate-password-btn">
+					<span>Generate Password</span>
+				</button>
+
+				<div class="generator-output-row">
+					<label for="generated-password-output" class="sr-only">Generated password</label>
+					<input type="text" id="generated-password-output" class="generated-password-output" readonly placeholder="Your generated password will appear here&hellip;">
+					<button type="button" class="icon-btn" id="copy-password-btn" aria-label="Copy generated password">
+						<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+							<rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/>
+							<path d="M4 16V6a2 2 0 0 1 2-2h10" stroke="currentColor" stroke-width="2" fill="none"/>
+						</svg>
+					</button>
+				</div>
+				<p class="field-hint" id="copy-feedback" role="status" aria-live="polite"></p>
+			</div>
+		</form>
+	</dialog>
+
+	<!-- Toast / status region for brief confirmations (saved, copied, deleted, errors) -->
+	<div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+
+	<!-- Behavior lives at static/js/script.js (see project structure) -->
+	<script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</body>
+</html>
